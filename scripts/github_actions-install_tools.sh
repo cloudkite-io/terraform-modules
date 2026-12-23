@@ -38,33 +38,28 @@ function get_arch() {
   esac
 }
 
-function get_latest_github_tag() {
-  local owner="${1}"
-  local repo="${2}"
-  local remove_v="${3:-false}"
-  local latest_tag
-  latest_tag="$(curl -s "https://api.github.com/repos/${owner}/${repo}/releases/latest" | jq -r .tag_name)"
-  if [[ "${remove_v}" == 'true' ]]; then
-    echo -n "${latest_tag}" | tr -d 'v'
-    return 0
-  fi
-  echo -n "${latest_tag}"
-}
-
 KERNEL="$(uname | tr '[:upper:]' '[:lower:]')"
 ARCH="$(get_arch)"
 
-echo "Install terraform-docs"
+# A directory the runner's user can write to on Linux and macOS alike.
+BIN_DIR="${HOME}/.local/bin"
+mkdir -p "${BIN_DIR}"
+if [[ -n "${GITHUB_PATH:-}" ]]; then
+  echo "${BIN_DIR}" >> "${GITHUB_PATH}"
+fi
+
+# Pinned: looking up the latest release is an unauthenticated API call that gets rate limited.
+TF_DOCS_VERSION='0.25.1'
+echo "Install terraform-docs ${TF_DOCS_VERSION}"
 mkdir tf-docs-download
-TF_DOCS_VERSION="$(get_latest_github_tag 'terraform-docs' 'terraform-docs' 'true')"
 TFDOCS_URL="https://github.com/terraform-docs/terraform-docs/releases/download/v${TF_DOCS_VERSION}/terraform-docs-v${TF_DOCS_VERSION}-${KERNEL}-${ARCH}.tar.gz"
 wget -qO- "${TFDOCS_URL}" | tar -C tf-docs-download -xzf -
-cp tf-docs-download/terraform-docs /usr/local/bin
+cp tf-docs-download/terraform-docs "${BIN_DIR}"
 
 TFLINT_VERSION='0.63.1'
 echo "Install tflint ${TFLINT_VERSION}"
 TFLINT_URL="https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/tflint_${KERNEL}_${ARCH}.zip"
 curl -sL "${TFLINT_URL}" -o /tmp/tflint.zip
-unzip -d /usr/local/bin/ /tmp/tflint.zip
-chmod +x /usr/local/bin/tflint
+unzip -o -d "${BIN_DIR}" /tmp/tflint.zip
+chmod +x "${BIN_DIR}/tflint"
 rm -f /tmp/tflint.zip
